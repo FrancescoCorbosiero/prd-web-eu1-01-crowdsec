@@ -1,0 +1,19 @@
+# Addresses CrowdSec never bans, whatever they do. Mounted in
+# docker-compose.yml; after a change: docker compose restart crowdsec.
+#
+# Search engines, social networks, LLM crawlers and CDNs are not listed here:
+# the crowdsecurity/whitelist-good-actors collection lets them through, after
+# checking their reverse DNS.
+name: local/my-whitelist
+description: "Our own addresses: never ban them"
+whitelist:
+  reason: "our own addresses"
+  ip:
+    - "127.0.0.1"
+    # The office (a fixed IP):
+    # - "203.0.113.10"
+  cidr:
+    # Tailscale: the server and our devices on the tailnet.
+    - "100.64.0.0/10"
+    # A partner, or a service that calls our webhooks (payments, shipping):
+    # - "198.51.100.0/24"
