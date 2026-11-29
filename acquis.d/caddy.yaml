@@ -1,0 +1,7 @@
+# What CrowdSec reads: Caddy's access logs, in Caddy's JSON format.
+# Caddy writes them to /var/log/caddy on the server (one file per site is
+# fine); the folder is mounted read-only in docker-compose.yml.
+filenames:
+  - /var/log/caddy/*.log
+labels:
+  type: caddy
