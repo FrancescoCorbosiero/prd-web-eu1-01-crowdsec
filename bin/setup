@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# First run on a server: the bouncer key in .env, and the folder for Caddy's
+# logs. Never overwrites what is already there, so running it again is
+# harmless.
+set -eu
+cd "$(dirname "$0")/.."
+umask 077
+
+touch .env
+if grep -q '^CROWDSEC_BOUNCER_KEY=.' .env; then
+  echo ".env: CROWDSEC_BOUNCER_KEY already there, kept"
+else
+  echo "CROWDSEC_BOUNCER_KEY=$(openssl rand -hex 32)" >> .env
+  echo ".env: CROWDSEC_BOUNCER_KEY created"
+fi
+key=$(sed -n 's/^CROWDSEC_BOUNCER_KEY=//p' .env | tail -n 1)
+
+if [ -d /var/log/caddy ]; then
+  echo "/var/log/caddy: already there, kept"
+else
+  sudo=""
+  [ "$(id -u)" -eq 0 ] || sudo=sudo
+  $sudo install -d -m 755 /var/log/caddy
+  echo "/var/log/caddy: created"
+fi
+
+cat <<NEXT
+
+Next:
+  1. docker compose up -d && docker compose logs -f crowdsec
+                             wait for the collections to install, then Ctrl+C
+  2. docker compose exec crowdsec cscli bouncers list
+                             "caddy" should be listed
+  3. In Caddy's .env, add this line, then restart Caddy:
+
+       CROWDSEC_API_KEY=$key
+
+     Caddy joins the network "crowdsec" and reaches http://crowdsec:8080.
+     It must write its access logs, in JSON, to /var/log/caddy/*.log.
+
+Optional: to see this server on app.crowdsec.net, add
+CROWDSEC_ENROLL_KEY=... to .env and run docker compose up -d again.
+NEXT
