@@ -1,0 +1,69 @@
+# CrowdSec: the bot and attack blocker for the sites on this server
+# (prd-web-eu1-01). It reads Caddy's access logs, spots scans, brute force and
+# known exploits, and bans those IPs. Caddy's bouncer asks it which IPs are
+# banned and refuses them. One per server, like Caddy and Authelia.
+#
+# This repo is cloned once, to /srv/crowdsec, and runs from there (README.md):
+#
+#   git clone https://github.com/FrancescoCorbosiero/prd-web-eu1-01-crowdsec /srv/crowdsec
+#   cd /srv/crowdsec && bin/setup      # the bouncer key and /var/log/caddy
+#   docker compose up -d
+#
+# Start it before Caddy: it creates the network `crowdsec`, which Caddy joins
+# as external to reach crowdsec:8080. The project name is fixed, so its
+# volumes are always crowdsec_config and crowdsec_data.
+name: crowdsec
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  crowdsec:
+    container_name: crowdsec
+    # The last stable 1.7. Read the release notes before moving on.
+    image: crowdsecurity/crowdsec:v1.7.8
+    restart: unless-stopped
+    environment:
+      # Installed at each start, if missing. whitelist-good-actors lets
+      # verified search engines, social networks, LLM crawlers and CDNs
+      # through (checked by reverse DNS): the sites must stay open to them.
+      COLLECTIONS: >-
+        crowdsecurity/caddy
+        crowdsecurity/base-http-scenarios
+        crowdsecurity/http-cve
+        crowdsecurity/whitelist-good-actors
+      # Registers Caddy's bouncer with this key. bin/setup writes it to .env.
+      BOUNCER_KEY_caddy: ${CROWDSEC_BOUNCER_KEY:?run bin/setup first}
+      # Optional: links this server to app.crowdsec.net (README.md).
+      ENROLL_KEY: ${CROWDSEC_ENROLL_KEY:-}
+      ENROLL_INSTANCE_NAME: prd-web-eu1-01
+      TZ: Europe/Rome
+    volumes:
+      # Which logs to read. A folder, so a new file there needs no new mount.
+      - ./acquis.d:/etc/crowdsec/acquis.d:ro
+      # Addresses never banned. A single file: restart after editing it.
+      - ./whitelists/my-whitelist.yaml:/etc/crowdsec/parsers/s02-enrich/my-whitelist.yaml:ro
+      # The settings, the hub items and the registered bouncer.
+      - config:/etc/crowdsec
+      # The database: alerts and decisions (bans).
+      - data:/var/lib/crowdsec/data
+      # Caddy's access logs, read only.
+      - /var/log/caddy:/var/log/caddy:ro
+    # No ports: Caddy reaches it as crowdsec:8080 on the network below.
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - crowdsec
+    logging: *logging
+
+networks:
+  # Created here, with a fixed name. Caddy's stack joins it as external.
+  crowdsec:
+    name: crowdsec
+
+volumes:
+  config:
+  data:
