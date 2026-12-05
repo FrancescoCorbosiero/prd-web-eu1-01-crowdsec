@@ -46,6 +46,29 @@ docker compose logs -f crowdsec     # wait for the collections to install, then 
 docker compose exec crowdsec cscli bouncers list   # "caddy" is listed
 ```
 
+### First days: simulation only
+
+On a new server, start in simulation: CrowdSec detects and raises alerts,
+but bans nobody. Look at the alerts for a couple of days (no real customer,
+no good bot), then turn the bans on.
+
+```bash
+docker compose exec crowdsec cscli simulation enable --global
+docker compose restart crowdsec
+docker compose exec crowdsec cscli simulation status   # "global simulation: enabled"
+```
+
+Alerts in simulation show as `(simulated)` in `cscli alerts list`. When they
+look right:
+
+```bash
+docker compose exec crowdsec cscli simulation disable --global
+docker compose restart crowdsec
+```
+
+The setting lives in the `crowdsec_config` volume, so it survives restarts
+and updates.
+
 `bin/setup` prints a line for Caddy's `.env`:
 
 ```bash
@@ -82,6 +105,7 @@ From `/srv/crowdsec`, each command after `docker compose exec crowdsec`:
 | To | Do |
 | --- | --- |
 | See who is banned | `cscli decisions list` |
+| Detect but ban nobody (simulation) | `cscli simulation enable --global`, then `docker compose restart crowdsec`; `disable` to undo |
 | Ban an IP by hand | `cscli decisions add --ip 1.2.3.4 --duration 24h --reason "manual"` |
 | Unban an IP | `cscli decisions delete --ip 1.2.3.4` |
 | See what was detected | `cscli alerts list` |
@@ -100,8 +124,10 @@ calling our webhooks), add it to the whitelist.
 ## Check the real IP arrives
 
 Every visitor comes through Cloudflare. If Caddy logs Cloudflare's address
-instead of the visitor's, CrowdSec bans Cloudflare, and that locks out
-everyone who comes through that Cloudflare server.
+instead of the visitor's, CrowdSec would see Cloudflare as the attacker.
+The `crowdsecurity/cdn-whitelist` (part of `whitelist-good-actors`) never
+lets it ban Cloudflare's ranges, so the sites stay up, but nobody gets
+banned either: the protection is off until Caddy logs the real IP again.
 
 Now and then, and always after changing Caddy:
 
