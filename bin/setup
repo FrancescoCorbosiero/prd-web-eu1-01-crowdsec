@@ -31,12 +31,14 @@ Next:
                              wait for the collections to install, then Ctrl+C
   2. docker compose exec crowdsec cscli bouncers list
                              "caddy" should be listed
-  3. In Caddy's .env, add this line, then restart Caddy:
+  3. In Caddy's .env (prd-web-eu1-01-caddy), add this line:
 
-       CROWDSEC_API_KEY=$key
+       CROWDSEC_BOUNCER_KEY=$key
 
+     Then, in Caddy's folder: docker compose build && docker compose up -d
+     (not restart: it would not read .env again).
      Caddy joins the network "crowdsec" and reaches http://crowdsec:8080.
-     It must write its access logs, in JSON, to /var/log/caddy/*.log.
+     It writes its access log, in JSON, to /var/log/caddy/access.log.
 
 Optional: to see this server on app.crowdsec.net, add
 CROWDSEC_ENROLL_KEY=... to .env and run docker compose up -d again.

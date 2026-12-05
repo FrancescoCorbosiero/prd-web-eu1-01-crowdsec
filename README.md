@@ -49,14 +49,17 @@ docker compose exec crowdsec cscli bouncers list   # "caddy" is listed
 `bin/setup` prints a line for Caddy's `.env`:
 
 ```bash
-CROWDSEC_API_KEY=...
+CROWDSEC_BOUNCER_KEY=...
 ```
 
-Paste it there, then restart Caddy. Caddy needs, on its side:
+Paste it there, then apply it from Caddy's folder with
+`docker compose build && docker compose up -d` (see Caddy's README). Not
+`restart`: it would not read `.env` again. Caddy needs, on its side:
 
 - the CrowdSec bouncer module, pointed at `http://crowdsec:8080` with that key;
 - the network `crowdsec` (as external);
-- its access logs in JSON, written to `/var/log/caddy/<site>.log`;
+- its access log in JSON, one file for every site: `/var/log/caddy/access.log`
+  (the `hardening` snippet each site imports);
 - Cloudflare's ranges as trusted proxies, so the logs hold the visitor's IP
   and not Cloudflare's. See [Check the real IP arrives](#check-the-real-ip-arrives).
 
@@ -84,9 +87,9 @@ From `/srv/crowdsec`, each command after `docker compose exec crowdsec`:
 | See what was detected | `cscli alerts list` |
 | Check Caddy is connected | `cscli bouncers list`: `caddy`, with a recent "Last API pull" |
 | See what it reads and parses | `cscli metrics` |
-| See why a log line matches (or not) | `cscli explain --file /var/log/caddy/<site>.log --type caddy` |
+| See why a log line matches (or not) | `cscli explain --file /var/log/caddy/access.log --type caddy` |
 | Update the scenarios and parsers | `cscli hub update && cscli hub upgrade`, then `docker compose restart crowdsec` |
-| Never ban an address | add it to `whitelists/my-whitelist.yaml`, then `docker compose restart crowdsec` |
+| Never ban an address | add it to `whitelists/my-whitelist.yaml`, then `docker compose up -d --force-recreate crowdsec` (not `restart`: the file is mounted on its own, and a restart keeps seeing the old one) |
 | Update CrowdSec | change the tag in `docker-compose.yml`, then `docker compose pull && docker compose up -d`. Read the release notes first |
 | See what happened | `docker compose logs crowdsec` |
 

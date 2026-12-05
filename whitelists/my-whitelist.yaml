@@ -1,5 +1,7 @@
 # Addresses CrowdSec never bans, whatever they do. Mounted in
-# docker-compose.yml; after a change: docker compose restart crowdsec.
+# docker-compose.yml as a single file; after a change (or a git pull):
+#   docker compose up -d --force-recreate crowdsec
+# Not restart: it keeps seeing the old file.
 #
 # Search engines, social networks, LLM crawlers and CDNs are not listed here:
 # the crowdsecurity/whitelist-good-actors collection lets them through, after

@@ -44,7 +44,8 @@ services:
     volumes:
       # Which logs to read. A folder, so a new file there needs no new mount.
       - ./acquis.d:/etc/crowdsec/acquis.d:ro
-      # Addresses never banned. A single file: restart after editing it.
+      # Addresses never banned. A single file: after editing it (or a git pull),
+      # docker compose up -d --force-recreate crowdsec; a restart keeps the old one.
       - ./whitelists/my-whitelist.yaml:/etc/crowdsec/parsers/s02-enrich/my-whitelist.yaml:ro
       # The settings, the hub items and the registered bouncer.
       - config:/etc/crowdsec
